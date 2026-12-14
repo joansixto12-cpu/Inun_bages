@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zones inundables al Bages</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  html, body { height: 100%; margin: 0; font-family: Arial, sans-serif; }
+  #map { height: 100%; }
+  .info { background: #fff; padding: 10px 12px; border-radius: 6px; box-shadow: 0 1px 5px rgba(0,0,0,.4); max-width: 290px; font-size: 13px; line-height: 1.4; }
+  .info h1 { font-size: 15px; margin: 0 0 6px; }
+  .info .sw { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: middle; border: 1px solid #555; }
+  .info a { color: #0a58ca; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([41.80, 1.85], 10);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+const capes = [
+  { nom: 'T=500 anys (baixa probabilitat)', fitxer: '500ANYS.geojson', color: '#4575b4', t: 500 },
+  { nom: 'T=100 anys (probabilitat mitjana)', fitxer: '100ANYS.geojson', color: '#fdae61', t: 100 },
+  { nom: 'T=10 anys (alta probabilitat)', fitxer: '10ANYS.geojson', color: '#d73027', t: 10 }
+];
+
+const control = L.control.layers(null, null, { collapsed: false }).addTo(map);
+
+capes.forEach(c => {
+  fetch(c.fitxer)
+    .then(r => r.json())
+    .then(data => {
+      const capa = L.geoJSON(data, {
+        style: { color: c.color, weight: 1, fillColor: c.color, fillOpacity: 0.55 },
+        onEachFeature: (f, layer) => {
+          const p = f.properties || {};
+          layer.bindPopup(
+            '<b>' + (p.RIO || 'Sense nom') + '</b><br>' +
+            'Període de retorn: T=' + c.t + ' anys<br>' +
+            (p.ZONA ? p.ZONA + '<br>' : '') +
+            (p.Q_M3_S ? 'Cabal: ' + p.Q_M3_S + ' m³/s<br>' : '') +
+            (p.ORGANISMO ? 'Estudi: ' + p.ORGANISMO : '')
+          );
+        }
+      }).addTo(map);
+      control.addOverlay(capa, '<span class="sw" style="display:inline-block;width:12px;height:12px;background:' + c.color + '"></span> ' + c.nom);
+    })
+    .catch(e => console.error('Error carregant ' + c.fitxer, e));
+});
+
+const info = L.control({ position: 'bottomleft' });
+info.onAdd = function () {
+  const d = L.DomUtil.create('div', 'info');
+  d.innerHTML =
+    '<h1>Zones inundables al Bages</h1>' +
+    'Zones inundables del SNCZI (Ministerio para la Transición Ecológica y el Reto Demográfico) retallades a la comarca del Bages. ' +
+    'Estudis de l’Agència Catalana de l’Aigua.<br><br>' +
+    '<b>Descàrrega:</b> ' +
+    '<a href="10ANYS.geojson" download>T=10</a> · ' +
+    '<a href="100ANYS.geojson" download>T=100</a> · ' +
+    '<a href="500ANYS.geojson" download>T=500</a><br>' +
+    '<b>Fitxa original (IDEE):</b> <a href="https://www.idee.es/csw-codsi-idee/srv/api/records/cc381566-d971-4dea-9938-84ad8c0d3ff3" target="_blank">T=100</a><br>' +
+    '<b>Llicència:</b> CC BY 4.0. © Ministerio para la Transición Ecológica y el Reto Demográfico.';
+  L.DomEvent.disableClickPropagation(d);
+  return d;
+};
+info.addTo(map);
+</script>
+</body>
+</html>
