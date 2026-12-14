@@ -12,7 +12,7 @@
           max-width: 300px; font-size: 13px; line-height: 1.4; }
   .info h3 { margin: 0 0 6px; font-size: 16px; }
   .sw { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 1px solid #555; }
-  .sw.line { background: none; border: 0; border-top: 3px dashed #222; height: 0; width: 14px; vertical-align: 3px; }
+  .sw.line { background: none; border: 0; border-top: 2px solid #222; height: 0; width: 14px; vertical-align: 3px; }
   .leaflet-control-layers-overlays label { margin: 3px 0; }
 </style>
 </head>
@@ -71,7 +71,7 @@ var c500 = capa('500ANYS.geojson', '#3b6fb6', 'p500', 'T=500 anys (baixa probabi
 // Límit del Bages: només contorn, sense farciment i sense interferir amb els clics.
 var limit = L.geoJSON(null, {
   pane: 'pLimit', interactive: false,
-  style: { color: '#222', weight: 2.5, dashArray: '8 5', fill: false }
+  style: { color: '#222', weight: 1.5, fill: false }
 }).addTo(map);
 
 (function carregaLimit(i) {
