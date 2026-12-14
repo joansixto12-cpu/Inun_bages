@@ -21,9 +21,8 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-// Nom del fitxer GeoJSON amb el límit del Bages (posa'l el primer de la llista si es diu diferent).
-var LIMIT_CANDIDATES = ["Bages.geojson", "limit_bages.geojson", "BAGES.geojson", "bages.geojson",
-                        "LIMIT.geojson", "limit.geojson", "COMARCA.geojson", "comarca.geojson"];
+// Fitxer GeoJSON amb el límit del Bages (cal respectar majúscules i minúscules).
+var LIMIT_CANDIDATES = ["Bages.geojson"];
 
 var map = L.map('map').setView([41.78, 1.85], 11);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
