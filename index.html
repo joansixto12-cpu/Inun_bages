@@ -8,65 +8,106 @@
 <style>
   html, body { height: 100%; margin: 0; font-family: Arial, sans-serif; }
   #map { height: 100%; }
-  .info { background: #fff; padding: 10px 12px; border-radius: 6px; box-shadow: 0 1px 5px rgba(0,0,0,.4); max-width: 290px; font-size: 13px; line-height: 1.4; }
-  .info h1 { font-size: 15px; margin: 0 0 6px; }
-  .info .sw { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: middle; border: 1px solid #555; }
-  .info a { color: #0a58ca; }
+  .info { background: #fff; padding: 12px 14px; border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,.3);
+          max-width: 300px; font-size: 13px; line-height: 1.4; }
+  .info h3 { margin: 0 0 6px; font-size: 16px; }
+  .sw { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border: 1px solid #555; }
+  .sw.line { background: none; border: 0; border-top: 3px dashed #222; height: 0; width: 14px; vertical-align: 3px; }
+  .leaflet-control-layers-overlays label { margin: 3px 0; }
 </style>
 </head>
 <body>
 <div id="map"></div>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const map = L.map('map').setView([41.80, 1.85], 10);
+// Nom del fitxer GeoJSON amb el límit del Bages (posa'l el primer de la llista si es diu diferent).
+var LIMIT_CANDIDATES = ["LIMIT_BAGES.geojson", "limit_bages.geojson", "BAGES.geojson", "bages.geojson",
+                        "LIMIT.geojson", "limit.geojson", "COMARCA.geojson", "comarca.geojson"];
 
+var map = L.map('map').setView([41.78, 1.85], 11);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-  attribution: '&copy; OpenStreetMap'
+  maxZoom: 19, attribution: '&copy; OpenStreetMap'
 }).addTo(map);
 
-const capes = [
-  { nom: 'T=500 anys (baixa probabilitat)', fitxer: '500ANYS.geojson', color: '#4575b4', t: 500 },
-  { nom: 'T=100 anys (probabilitat mitjana)', fitxer: '100ANYS.geojson', color: '#fdae61', t: 100 },
-  { nom: 'T=10 anys (alta probabilitat)', fitxer: '10ANYS.geojson', color: '#d73027', t: 10 }
-];
+// Ordre de dibuix: el T=10 queda a sobre de tot, després T=100, després T=500 i el límit.
+map.createPane('p500');   map.getPane('p500').style.zIndex = 410;
+map.createPane('p100');   map.getPane('p100').style.zIndex = 420;
+map.createPane('p10');    map.getPane('p10').style.zIndex = 430;
+map.createPane('pLimit'); map.getPane('pLimit').style.zIndex = 440;
 
-const control = L.control.layers(null, null, { collapsed: false }).addTo(map);
+var NAME_KEYS = ["NOMBRE", "Nombre", "nombre", "RIO", "Rio", "rio", "RIU", "Riu", "riu", "NOM", "Nom", "nom", "NAME", "name"];
 
-capes.forEach(c => {
-  fetch(c.fitxer)
-    .then(r => r.json())
-    .then(data => {
-      const capa = L.geoJSON(data, {
-        style: { color: c.color, weight: 1, fillColor: c.color, fillOpacity: 0.55 },
-        onEachFeature: (f, layer) => {
-          const p = f.properties || {};
-          layer.bindPopup(
-            '<b>' + (p.RIO || 'Sense nom') + '</b><br>' +
-            'Període de retorn: T=' + c.t + ' anys<br>' +
-            (p.ZONA ? p.ZONA + '<br>' : '') +
-            (p.Q_M3_S ? 'Cabal: ' + p.Q_M3_S + ' m³/s<br>' : '') +
-            (p.ORGANISMO ? 'Estudi: ' + p.ORGANISMO : '')
-          );
-        }
-      }).addTo(map);
-      control.addOverlay(capa, '<span class="sw" style="display:inline-block;width:12px;height:12px;background:' + c.color + '"></span> ' + c.nom);
-    })
-    .catch(e => console.error('Error carregant ' + c.fitxer, e));
-});
+function popup(titol) {
+  return function (feature, layer) {
+    var p = feature.properties || {};
+    var riu = null;
+    for (var i = 0; i < NAME_KEYS.length; i++) { if (p[NAME_KEYS[i]]) { riu = p[NAME_KEYS[i]]; break; } }
+    var html = '<b>' + titol + '</b>';
+    if (riu) {
+      html += '<br>Riu: ' + riu;
+    } else {
+      var keys = Object.keys(p).slice(0, 4);
+      keys.forEach(function (k) { html += '<br>' + k + ': ' + p[k]; });
+    }
+    layer.bindPopup(html);
+  };
+}
 
-const info = L.control({ position: 'bottomleft' });
+function capa(fitxer, color, pane, titol) {
+  var g = L.geoJSON(null, {
+    pane: pane,
+    style: { color: color, weight: 1, fillColor: color, fillOpacity: 0.55 },
+    onEachFeature: popup(titol)
+  });
+  fetch(fitxer).then(function (r) { return r.json(); }).then(function (d) { g.addData(d); })
+    .catch(function (e) { console.error("No es pot carregar " + fitxer, e); });
+  return g;
+}
+
+var c10  = capa('10ANYS.geojson',  '#d62728', 'p10',  'T=10 anys (alta probabilitat)').addTo(map);
+var c100 = capa('100ANYS.geojson', '#ff9f43', 'p100', 'T=100 anys (probabilitat mitjana)').addTo(map);
+var c500 = capa('500ANYS.geojson', '#3b6fb6', 'p500', 'T=500 anys (baixa probabilitat)').addTo(map);
+
+// Límit del Bages: només contorn, sense farciment i sense interferir amb els clics.
+var limit = L.geoJSON(null, {
+  pane: 'pLimit', interactive: false,
+  style: { color: '#222', weight: 2.5, dashArray: '8 5', fill: false }
+}).addTo(map);
+
+(function carregaLimit(i) {
+  if (i >= LIMIT_CANDIDATES.length) {
+    console.warn("No s'ha trobat el fitxer del límit del Bages. Revisa LIMIT_CANDIDATES.");
+    return;
+  }
+  fetch(LIMIT_CANDIDATES[i]).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (d) {
+    limit.addData(d);
+    map.fitBounds(limit.getBounds());
+  }).catch(function () { carregaLimit(i + 1); });
+})(0);
+
+// Quadre de capes (llegenda): T=10 a dalt de tot, després T=100, T=500 i el límit.
+var overlays = {};
+overlays['<span class="sw" style="background:#d62728"></span>T=10 anys (alta probabilitat)']      = c10;
+overlays['<span class="sw" style="background:#ff9f43"></span>T=100 anys (probabilitat mitjana)']  = c100;
+overlays['<span class="sw" style="background:#3b6fb6"></span>T=500 anys (baixa probabilitat)']    = c500;
+overlays['<span class="sw line"></span>Límit del Bages']                                          = limit;
+L.control.layers(null, overlays, { collapsed: false }).addTo(map);
+
+// Quadre informatiu.
+var info = L.control({ position: 'bottomleft' });
 info.onAdd = function () {
-  const d = L.DomUtil.create('div', 'info');
+  var d = L.DomUtil.create('div', 'info');
   d.innerHTML =
-    '<h1>Zones inundables al Bages</h1>' +
-    'Zones inundables del SNCZI (Ministerio para la Transición Ecológica y el Reto Demográfico) retallades a la comarca del Bages. ' +
-    'Estudis de l’Agència Catalana de l’Aigua.<br><br>' +
-    '<b>Descàrrega:</b> ' +
-    '<a href="10ANYS.geojson" download>T=10</a> · ' +
-    '<a href="100ANYS.geojson" download>T=100</a> · ' +
-    '<a href="500ANYS.geojson" download>T=500</a><br>' +
-    '<b>Fitxa original (IDEE):</b> <a href="https://www.idee.es/csw-codsi-idee/srv/api/records/cc381566-d971-4dea-9938-84ad8c0d3ff3" target="_blank">T=100</a><br>' +
+    '<h3>Zones inundables al Bages</h3>' +
+    'Zones inundables del SNCZI (Ministerio para la Transición Ecológica y el Reto Demográfico) ' +
+    'retallades a la comarca del Bages. Estudis de l\'Agència Catalana de l\'Aigua.<br><br>' +
+    '<b>Descàrrega:</b> <a href="10ANYS.geojson">T=10</a> · <a href="100ANYS.geojson">T=100</a> · ' +
+    '<a href="500ANYS.geojson">T=500</a><br>' +
+    '<b>Fitxa original (IDEE):</b> <a href="https://www.idee.es/csw-inspire-idee/srv/cat/catalog.search#/metadata/cc381566-d971-4dea-9938-84ad8c0d3ff3">T=100</a><br>' +
     '<b>Llicència:</b> CC BY 4.0. © Ministerio para la Transición Ecológica y el Reto Demográfico.';
   L.DomEvent.disableClickPropagation(d);
   return d;
